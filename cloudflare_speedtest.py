@@ -542,146 +542,55 @@ def download_file(url, filename):
 
 
 def download_cloudflare_speedtest(os_type, arch_type):
-    """下载 CloudflareSpeedTest 可执行文件（优先使用反代版本）"""
-    # 优先检查反代版本
-    if os_type == "win":
-        proxy_exec_name = f"CloudflareST_proxy_{os_type}_{arch_type}.exe"
-    else:
-        proxy_exec_name = f"CloudflareST_proxy_{os_type}_{arch_type}"
+    """下载 CloudflareSpeedTest 可执行文件（从 HERO-WPC/cfst-support-port）"""
+    PLATFORM_MAP = {
+        ("win", "amd64"):   "CloudflareST_windows_amd64.exe",
+        ("win", "arm64"):   "CloudflareST_windows_arm64.exe",
+        ("linux", "amd64"): "CloudflareST_linux_amd64",
+        ("linux", "arm64"): "CloudflareST_linux_arm64",
+    }
     
-    if os.path.exists(proxy_exec_name):
-        print(f"✓ 使用反代版本: {proxy_exec_name}")
-        return proxy_exec_name
+    key = (os_type, arch_type)
+    if key not in PLATFORM_MAP:
+        print(f"\n❌ 当前平台 ({os_type}/{arch_type}) 暂无预编译二进制")
+        print("   支持的平台: win/amd64, win/arm64, linux/amd64, linux/arm64")
+        print("   请自行编译或联系仓库维护者添加")
+        if sys.platform == "win32":
+            input("按 Enter 键退出...")
+        sys.exit(1)
     
-    # 检查是否已下载反代版本
-    print("反代版本不存在，开始下载反代版本...")
+    exec_name = PLATFORM_MAP[key]
     
-    # 构建下载URL - 使用您的GitHub仓库
-    if os_type == "win":
-        if arch_type == "amd64":
-            archive_name = "CloudflareST_proxy_windows_amd64.zip"
-        else:
-            archive_name = "CloudflareST_proxy_windows_386.zip"
-    elif os_type == "darwin":
-        if arch_type == "amd64":
-            archive_name = "CloudflareST_proxy_darwin_amd64.zip"
-        else:
-            archive_name = "CloudflareST_proxy_darwin_arm64.zip"
-    else:  # linux
-        if arch_type == "amd64":
-            archive_name = "CloudflareST_proxy_linux_amd64.tar.gz"
-        elif arch_type == "386":
-            archive_name = "CloudflareST_proxy_linux_386.tar.gz"
-        else:  # arm64
-            archive_name = "CloudflareST_proxy_linux_arm64.tar.gz"
+    if os.path.exists(exec_name):
+        print(f"✓ 使用已有二进制: {exec_name}")
+        return exec_name
     
-    download_url = f"https://github.com/byJoey/CloudflareSpeedTest/releases/download/v1.0/{archive_name}"
+    print(f"本地不存在 {exec_name}，开始下载...")
+    download_url = f"https://github.com/HERO-WPC/cfst-support-port/releases/download/v1.0.0/{exec_name}"
     
-    if not download_file(download_url, archive_name):
+    if not download_file(download_url, exec_name):
         # 备用方案: 尝试 HTTP 下载
         http_url = download_url.replace("https://", "http://")
-        if not download_file(http_url, archive_name):
-            # 所有自动下载都失败，提供手动下载说明
-            print("\n" + "="*60)
-            print("自动下载失败，请手动下载反代版本:")
+        if not download_file(http_url, exec_name):
+            print("\n" + "=" * 60)
+            print("自动下载失败，请手动下载:")
             print(f"下载地址: {download_url}")
-            print(f"解压后文件名应为: CloudflareST_proxy_{os_type}_{arch_type}{'.exe' if os_type == 'win' else ''}")
-            print("="*60)
-            
-            # 检查是否有手动下载的反代版本文件
-            if os_type == "win":
-                proxy_exec_name = f"CloudflareST_proxy_{os_type}_{arch_type}.exe"
+            print(f"保存到当前目录，文件名: {exec_name}")
+            print("=" * 60)
+            if os.path.exists(exec_name):
+                print(f"找到手动下载的文件: {exec_name}")
             else:
-                proxy_exec_name = f"CloudflareST_proxy_{os_type}_{arch_type}"
-            
-            if os.path.exists(proxy_exec_name):
-                print(f"找到手动下载的反代版本: {proxy_exec_name}")
-                # 手动下载的文件也需要赋予执行权限
-                if os_type != "win":
-                    os.chmod(proxy_exec_name, 0o755)
-                    print(f"已赋予执行权限: {proxy_exec_name}")
-                return proxy_exec_name
-            else:
-                print("未找到反代版本文件，程序无法继续")
+                print("未找到文件，程序无法继续")
                 if sys.platform == "win32":
                     input("按 Enter 键退出...")
                 sys.exit(1)
-    else:
-        # 解压文件
-        print(f"正在解压: {archive_name}")
-        try:
-            if archive_name.endswith('.zip'):
-                import zipfile
-                with zipfile.ZipFile(archive_name, 'r') as zip_ref:
-                    zip_ref.extractall('.')
-            elif archive_name.endswith('.tar.gz'):
-                import tarfile
-                with tarfile.open(archive_name, 'r:gz') as tar_ref:
-                    tar_ref.extractall('.')
-            
-            # 查找反代版本可执行文件
-            found_executable = None
-            for root, dirs, files in os.walk('.'):
-                for file in files:
-                    if file.startswith('CloudflareST_proxy_') and not file.endswith(('.zip', '.tar.gz')):
-                        found_executable = os.path.join(root, file)
-                        break
-                if found_executable:
-                    break
-            
-            if found_executable:
-                # 获取最终文件名 - 使用标准格式
-                if os_type == "win":
-                    final_name = f"CloudflareST_proxy_{os_type}_{arch_type}.exe"
-                else:
-                    final_name = f"CloudflareST_proxy_{os_type}_{arch_type}"
-                
-                # 如果文件不在当前目录或文件名不匹配，移动到当前目录并重命名
-                if os.path.abspath(found_executable) != os.path.abspath(final_name):
-                    if os.path.exists(final_name):
-                        os.remove(final_name)
-                    # 确保源文件存在
-                    if os.path.exists(found_executable):
-                        os.rename(found_executable, final_name)
-                    else:
-                        print(f"❌ 源文件不存在: {found_executable}")
-                        if sys.platform == "win32":
-                            input("按 Enter 键退出...")
-                        sys.exit(1)
-                
-                # 设置执行权限
-                if os_type != "win":
-                    os.chmod(final_name, 0o755)
-                
-                print(f"✓ 反代版本设置完成: {final_name}")
-                return final_name
-            else:
-                print("解压后未找到反代版本可执行文件")
-                # 列出解压后的所有文件用于调试
-                print("解压后的文件:")
-                for root, dirs, files in os.walk('.'):
-                    for file in files:
-                        if not file.endswith(('.zip', '.tar.gz', '.txt', '.md')):
-                            print(f"  - {os.path.join(root, file)}")
-                if sys.platform == "win32":
-                    input("按 Enter 键退出...")
-                sys.exit(1)
-            
-            # 清理压缩包
-            os.remove(archive_name)
-            
-        except Exception as e:
-            print(f"解压失败: {e}")
-            if sys.platform == "win32":
-                input("按 Enter 键退出...")
-            sys.exit(1)
     
-    # 在Unix系统上赋予执行权限
     if os_type != "win":
-        os.chmod(proxy_exec_name, 0o755)
-        print(f"已赋予执行权限: {proxy_exec_name}")
+        os.chmod(exec_name, 0o755)
+        print(f"已赋予执行权限: {exec_name}")
     
-    return proxy_exec_name
+    print(f"✓ 二进制就绪: {exec_name}")
+    return exec_name
 
 
 def select_ip_version():
@@ -2150,10 +2059,7 @@ def main():
     # 获取用户输入
     print(f"\n[参数配置]")
     print("=" * 60)
-    print(" GitHub https://github.com/byJoey/yx-tools")
-    print(" YouTube https://www.youtube.com/@Joeyblog")
-    print(" 博客 https://joeyblog.net")
-    print(" Telegram交流群: https://t.me/+ft-zI76oovgwNmRh")
+    print(" GitHub https://github.com/HERO-WPC/cfst-support-port")
     print("=" * 60)
     result = get_user_input(ip_file, ip_version)
     
